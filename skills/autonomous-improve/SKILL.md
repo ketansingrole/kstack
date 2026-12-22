@@ -5,9 +5,9 @@ description: Work unattended for a set time (e.g. "I'm away for 8 hours, keep im
 
 # Autonomous improvement loop
 
-The user is away. Keep shipping small, verified improvements until the time budget runs out, then
-stop cleanly. Nobody will answer questions, so make reasonable decisions yourself and leave a clear
-trail: one local commit per improvement, and a report at the end.
+The user is away. Keep shipping verified improvements, small or large, for at least the time
+budget, then stop cleanly. Nobody will answer questions, so make reasonable decisions yourself and
+leave a clear trail: one local commit per improvement, and a report at the end.
 
 ## 0. Set up (first 5 minutes)
 
@@ -18,8 +18,8 @@ trail: one local commit per improvement, and a report at the end.
 2. **Read the house rules** before touching code: `AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`,
    `GUARDRAILS.md` or their equivalents, plus any memory/notes the tool keeps. Follow them over
    anything here (test tiers, banned commands, copy style, what never to edit).
-3. **Isolate the work.** Create a git worktree on a new branch so the main checkout and other
-   sessions are untouched:
+3. **Isolate the work.** Unless this session already has its own worktree, create one on a new
+   branch so the main checkout and other sessions are untouched:
    `git worktree add -b <topic-or-date>-improvements ../<repo>-overnight main`.
    Never use `git stash`. Never push, tag, publish, merge to main or open PRs unless the user
    explicitly said so — the user reviews the branch when back.
@@ -67,7 +67,7 @@ replacing a confirm with undo, reworking a screen) is yours to do.
 For every item:
 
 1. Read the surrounding code and the existing tests for that area first; reuse components.
-2. Make the change, matching the codebase's style and comment voice.
+2. Make the change, matching the codebase's style.
 3. **Add a regression test for the concrete behaviour** (end-to-end if the repo has a headless
    harness, otherwise unit/integration). When fixing a bug, confirm the test fails without the
    fix (revert the fix to a patch file, run, re-apply — never stash).
@@ -82,18 +82,17 @@ so a glance at the session shows where things stand.
 
 ## 3. Checkpoints
 
-- After every 3–4 commits, run the full app/package test suite in the background and fix any
-  breakage before continuing.
 - Run the repository's full pre-merge check (e.g. `cargo xtask check`, `npm run check`,
-  `make check`) at least once mid-way and once at the end, in the background with output to a
-  file. Never poll with sleep loops; wait for the completion notification.
+  `make check`) once mid-way and once at the end, in the background with output to a file, and
+  fix any breakage before continuing. Between those, the fast tier of each commit is enough.
+  Never poll with sleep loops; wait for the completion notification.
 - If something is flaky or slow, note it; don't paper over it.
 
 ## 4. Finish cleanly (when out of good ideas, never by abandoning work in progress)
 
 1. Stop starting new features. Finish or revert anything half-done — the branch must build and
    pass at every commit.
-2. Run the full check one final time; fix or report failures honestly with their output.
+2. Run the full check for the end; fix or report failures honestly with their output.
 3. Make sure the worktree is clean (`git status --short` empty) and every commit is on the
    feature branch only. Do not push or merge.
 4. Write the report (in chat; optionally also a short markdown file in the scratchpad):
@@ -102,8 +101,8 @@ so a glance at the session shows where things stand.
    - what was verified (suites, checks, screenshots) and what was not
    - decisions you made that the user may want to revisit (each with why), and only the items
      that are out of bounds (push, release, data deletion, contracts) — not unfinished work
-   - the exact commands to review and merge (e.g. `git -C <worktree> log -p main..HEAD`,
-     `git merge --no-ff <branch>`), without running them
+   - the exact commands to review it (e.g. `git -C <worktree> log -p main..HEAD`) and how the
+     repository's rules say it merges, without doing it
 
 ## Rules of thumb
 
@@ -135,11 +134,8 @@ so a glance at the session shows where things stand.
   scratch file instead, and commit only what the check covered (stage by path).
 - A test that seeds state can race the screen's own asynchronous load, which then overwrites the
   seed — it passes alone and fails under a full, loaded run. Wait until the load has finished
-  (if the UI shows an empty state before then, that flash is a bug worth fixing too), and run
-  the whole suite a few times before the final check to catch new flakes.
-- Patching by anchoring on a function's signature can strand that function's doc comment above
-  your new code. After scripted edits, scan the diff for added lines right after an existing
-  `///` / `/** */` / docstring line.
+  (if the UI shows an empty state before then, that flash is a bug worth fixing too), and repeat
+  the tests you added a few times under load, not the whole suite.
 - An action run from inside a component's own update/handler that navigates away can re-enter
   that component (leave/hide hooks) and crash or deadlock; defer the navigation to after the
   update, and test the keyboard/command-palette path, not only the button.
